@@ -30,7 +30,7 @@ class Player:
     def convert_coordinates(self, canvas_width, canvas_height, pitch_length, pitch_width):
         scale = canvas_width / pitch_width
         margin = canvas_height - (pitch_length/2)*scale
-        self.__real_x = pitch_length - (self.__pixel_x - margin)/scale
+        self.__real_x = pitch_length - (self.__pixel_y - margin)/scale
         self.__real_y = self.__pixel_x/scale
 
     def within_bounds(self, pitch_length, pitch_width):

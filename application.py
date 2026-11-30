@@ -648,6 +648,7 @@ class Application:
 
         clicker.columnconfigure((0, 1, 2, 3), weight=1, uniform='recent')
 
+
         # function that runs every single time the canvas is clicked, creates player ovals
         # checks if positions are all filled and if the clicks are in range
         def on_canvas_click(event):
@@ -655,18 +656,33 @@ class Application:
             if active_role is None or event.y < margin:
                 return
 
+            # clicking on an attacker that is already placed removes it instead of placing a new player
+            for attacker_x, attacker_y in attacker_pos:
+                if abs(event.x - attacker_x) <= 5 and abs(event.y - attacker_y) <= 5:
+                    self.__pitch.clear_player(attacker_x, attacker_y)
+                    attacker_pos.remove((attacker_x, attacker_y))
+                    update_defenders()
+                    return
+
+            for role, position in single_pos.items():
+                if position is None:
+                    continue
+                player_x, player_y = position
+                if abs(event.x - player_x) <= 5 and abs(event.y - player_y) <= 5:
+                    self.__pitch.clear_player(player_x, player_y)
+                    single_pos[role] = None
+                    update_defenders()
+                    return
+
             role = active_role[0]
             x, y = event.x, event.y
 
-            for x, y in attacker_pos:
-                if event.x<x+5 and event.x>x-5:
-                    self.__pitch.clear_player(x,y)
-                if event.y<y+5 and event.y<y-5:
-                    self.__pitch.clear_player(x,y)
+
 
             if role == 'Attacker':
                 # maximum 11 attackers
-                if len(attacker_pos) > 9: #10:
+                if len(attacker_pos) > 9:#10:
+                    error_label_pitch.config(text='Maximum players reached, cannot add another player')
                     return
                 attacker_pos.append((x, y))
             else:
@@ -688,6 +704,10 @@ class Application:
         self.__pitch.draw_pitch()
         margin = self.__pitch.get_margin()
         canvas.bind('<Button-1>', on_canvas_click)
+
+        error_label_pitch = tk.Label(main_content, text='', font=(self.__font, 11), bg=self.__colour1,
+                               fg=self.__error, wraplength=300, justify='left', anchor='w')
+        error_label_pitch.pack(pady=(0, 8), column=0, row=1)
 
         # role definitions and data structures for tracking placed coordinates
         roles = [('Attacker', 'red'), ('Goalkeeper', 'grey'), ('Shooter', 'yellow'), ('Deliverer', 'blue')]

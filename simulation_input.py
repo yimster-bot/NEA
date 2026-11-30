@@ -60,10 +60,8 @@ class Simulation_Input:
 
 
     def validate(self, pitch_length, pitch_width):
-        if self.__event_type == 'Select option' or self.__defender_shape == 'Select option':
-            return 'Choose an event type and defender configuration'
-        if not self.__is_direct and self.__delivery_type == 'Select option':
-            return 'Choose a delivery type'
+        if self.__event_type == 'Select option' or self.__defender_shape == 'Select option' or self.__delivery_type == 'Select option':
+            return 'Fields cannot be empty'
         if self.__st_pos is None:
             return 'Place a shooter on the pitch'
         if self.__deliverer_pos is None:
