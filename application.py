@@ -557,9 +557,12 @@ class Application:
         # Sets frame for screen and clears all widgets from the screen
         self.clear_container()
 
+        # state variables for toggle_popup function for the help menu,
+        # popup is the Toplevel window and popped is the boolean to track if it is open or not
         popped = False
         popup = None
 
+        # checks if the popup is open, if it is then destroys. If it isn't, then makes the window and packs
         def toggle_popup():
             nonlocal popped, popup
             if popped and popup.winfo_exists():
@@ -569,14 +572,17 @@ class Application:
                 root = self.__container.winfo_toplevel()
                 popup = tk.Toplevel(root, bg=self.__colour1)
                 popup.title("Help")
+                # keep the popup attached to and above the main window to prevent hiding when fullscreen
                 popup.transient(root)
                 popup.attributes("-topmost", True)
 
-                # Position it directly below the '?' button (help_label)
+                # calculate screen coordinates
+                # then positions it directly below the help button
                 x = help_label.winfo_rootx() - 260
                 y = help_label.winfo_rooty() + help_label.winfo_height() + 5
                 popup.geometry(f"300x160+{x}+{y}")
 
+                # create, wrap and pack help text label inside the popup
                 label = tk.Label(popup, text='To place players, click the desired position and place them on the pitch by clicking. To place a shooter or deliverer, click the attacker already placed on the pitch. To delete players, click the player on the pitch again.',
                                  wraplength=260,
                                  justify='left',
@@ -598,9 +604,12 @@ class Application:
                         lambda event: self.general_loading_screen('Returning to home screen', self.home_screen))
         icon_label.bind('<Enter>', lambda event: icon_label.configure(bg=self.__border))
         icon_label.bind('<Leave>', lambda event: icon_label.configure(bg=self.__colour1))
+
+        # text entry for the simulation name
         name_entry = self.__entry(heading)
         name_entry.pack(side='left', anchor='w', padx=(8,10), pady=8)
         name_entry.insert(0, 'Untitled simulation')
+        # auto-selects text when clicked
         name_entry.bind('<FocusIn>', lambda event: name_entry.select_range(0, 'end'))
         help_label = tk.Label(heading, text='?', font=(self.__font, 18), bg=self.__colour1,
                               fg=self.__colour2, width=2, cursor=self.__hand)
@@ -609,78 +618,110 @@ class Application:
         help_label.bind('<Enter>', lambda event: help_label.configure(bg=self.__border))
         help_label.bind('<Leave>', lambda event: help_label.configure(bg=self.__colour1))
 
+        #make another frame below header to store main content of the screen
+        # adds two columns, one for the pitch graphic and one for the input panel
         main_content = tk.Frame(self.__container, bg=self.__colour1)
         main_content.pack(fill='x', padx=15)
         main_content.columnconfigure((0,1), weight=1)
 
+        # function to update defender configuration, calls from defender class.
+        # runs every single time user clicks the canvas
+        # so defender configuration can be updated without user having to choose the option again.
         def update_defenders(chosen_shape=None):
             shape = defender_configuration.get()
             if shape == 'Select option':
                 return
             self.__renderer = Defender_Render(self.__pitch, shape)
+
+            # combine general attackers and the shooter if placed into a single list of markable targets
             markable = attacker_pos + ([single_pos['Shooter']] if single_pos['Shooter'] else [])
             self.__renderer.render(markable)
 
+        # Frame for contextual inputs, so event type, delivery, defense setup, choosing player types
         input_frame = tk.Frame(main_content, bg=self.__colour1)
         input_frame.grid(row=0, column=1, sticky='nsew', padx=15)
+
+        # frame for choosing player types
+        # made into a grid to easily iterate and put the different player boxes in
         clicker = tk.Frame(input_frame, bg=self.__colour1)
         clicker.pack(fill='x', padx=15)
+
         clicker.columnconfigure((0, 1, 2, 3), weight=1, uniform='recent')
 
+        # function that runs every single time the canvas is clicked, creates player ovals
+        # checks if positions are all filled and if the clicks are in range
         def on_canvas_click(event):
+            # ignore clicks if no role is selected or if the click is above the pitch
             if active_role is None or event.y < margin:
                 return
 
             role = active_role[0]
             x, y = event.x, event.y
 
+            for x, y in attacker_pos:
+                if event.x<x+5 and event.x>x-5:
+                    self.__pitch.clear_player(x,y)
+                if event.y<y+5 and event.y<y-5:
+                    self.__pitch.clear_player(x,y)
+
             if role == 'Attacker':
-                if len(attacker_pos) > 10:
+                # maximum 11 attackers
+                if len(attacker_pos) > 9: #10:
                     return
                 attacker_pos.append((x, y))
             else:
+                # if positions with one player (keeper, shooter, deliver) are already placed
+                # this replaces it at the new clicked position
                 if single_pos[role] is not None:
                     self.__pitch.clear_player(*single_pos[role])
                 single_pos[role] = (x, y)
+
+            # draws clicked player and updates defender configuration
             self.__pitch.draw_players(x, y, role)
             update_defenders()
 
             print(f'{role} placed at: {x}, {y}')
 
+        # canvas creation for player input
         canvas = self.__pitch.create_canvas(main_content)
         canvas.grid(row=0, column=0, sticky='nw', pady=5)
         self.__pitch.draw_pitch()
         margin = self.__pitch.get_margin()
         canvas.bind('<Button-1>', on_canvas_click)
 
-
+        # role definitions and data structures for tracking placed coordinates
         roles = [('Attacker', 'red'), ('Goalkeeper', 'grey'), ('Shooter', 'yellow'), ('Deliverer', 'blue')]
         attacker_pos = []
         single_pos = {'Goalkeeper': None, 'Shooter': None, 'Deliverer': None}
 
+        # tracks currently selected (role, colour) tuple and references to each role card Frame
         active_role = None
         role_boxes = {}
 
+        # function for toggling role buttons
         def toggle_role(role, colour):
             nonlocal active_role
             if active_role == (role, colour):
+                # deselect if clicking the already active role
                 active_role = None
                 role_boxes[role].configure(bg='white', highlightbackground=self.__border, highlightthickness=1)
                 for child in role_boxes[role].winfo_children():
                     child.configure(bg='white')
             else:
+                # reset all role cards back to their default unselected appearance
                 for r, box in role_boxes.items():
                     box.configure(bg='white', highlightbackground=self.__border, highlightthickness=1)
                     for child in box.winfo_children():
                         child.configure(bg='white')
 
+                # highlight the newly selected role card
                 active_role = (role, colour)
                 active_box = role_boxes[role]
                 active_box.configure(bg=self.__border, highlightbackground=self.__border, highlightthickness=2)
                 for child in active_box.winfo_children():
                     child.configure(bg=self.__border)
 
-
+        # iterates through the role list and creates a label for each position for user selection.
         for column, (role, colour) in enumerate(roles):
             player_box = tk.Frame(clicker, bg='white', width=105, height=105,
                                   highlightthickness=1, highlightbackground=self.__border, cursor=self.__hand)
@@ -688,13 +729,16 @@ class Application:
             player_box.pack_propagate(False)
             role_boxes[role] = player_box
 
+            #draws coloured circular icon representing the player role
             player_icon = tk.Canvas(player_box, width=36, height=36, bg='white', highlightthickness=0)
             player_icon.pack(anchor='center', padx=10, pady=(14,4))
             player_icon.create_oval(2,2,34,34, fill=colour, outline=colour)
+            # role title label below the icon
             player_text = tk.Label(player_box, text=role, font=(self.__font, 11, 'bold'),
                                    bg='white', fg=self.__text, anchor='center')
             player_text.pack(fill='x', padx=9, pady=(12,2))
 
+            # bind click and hover events across the card frame, icon and lable so the whole card is clickable
             for part in (player_box, player_icon, player_text):
                 part.bind('<Button-1>', lambda event, r=role, c=colour: toggle_role(r, c))
                 part.bind('<Enter>', lambda event, box=player_box, r=role: (box.configure(highlightbackground=self.__colour2)
@@ -704,6 +748,7 @@ class Application:
                     if not active_role or active_role[0] != r else None
                 ))
 
+        # dropdown menus for context input
         tk.Label(input_frame, text='Event type', font=(self.__font, 11, 'bold'), bg=self.__colour1,
                  fg=self.__text, anchor='w').pack(fill='x', padx=20, pady=(10, 2))
         events = ['Corner', 'Free kick']
@@ -722,11 +767,15 @@ class Application:
         delivery_type = self.__dropdown(input_frame, del_types)
         delivery_type.pack(fill='x', padx=20, pady=(0, 12))
 
+        #used to display validation errors
         error_label = tk.Label(input_frame, text='', font=(self.__font, 11), bg=self.__colour1,
                                fg=self.__error, wraplength=300, justify='left', anchor='w')
         error_label.pack(fill='x', pady=(0, 8))
 
+        # called when pressed calculate xG
+        # validates inputs, converts player pixel coordinates to pitch metres
         def attempt_calculate():
+
             # turns a placed position into a Player object, or None if that player hasn't been placed
             def make_player(position, role):
                 if position is None:
@@ -744,6 +793,7 @@ class Application:
                     player.convert_coordinates(self.__pitch.get_canvas_width(), self.__pitch.get_canvas_height(),
                                                self.__pitch.get_pitch_length(), self.__pitch.get_pitch_width())
 
+            # package inputs into simulation_input, check for direct shots, and validate all constraints
             simulation = Simulation_Input(event_type.get(), delivery_type.get(), defender_configuration.get(),
                                           shooter, deliverer, goalkeeper, attackers)
             simulation.check_direct()
@@ -752,10 +802,12 @@ class Application:
                 error_label.config(text=problem)
                 return
 
+            # clears any previous error message, stores simulation and transition to the results screen
             error_label.config(text='')
             self.__simulation = simulation
             self.results_screen('path')
 
+        # Primary action button to validate the setup and calculate xG
         calculate_button = self.__button(input_frame, 'Calculate xG', lambda: attempt_calculate())
         calculate_button.pack(fill='x', pady=(0, 14))
 
