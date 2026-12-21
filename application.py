@@ -100,6 +100,46 @@ class Application:
 
         return combo  # Already has a built-in .get() method!
 
+    def __help_button(self, parent, help_text):
+        # '?' button that opens and closes a popup showing help_text underneath it
+        help_label = tk.Label(parent, text='?', font=(self.__font, 18), bg=self.__colour1,
+                              fg=self.__colour2, width=2, cursor=self.__hand)
+        popup = None
+
+        def toggle_popup():
+            nonlocal popup
+            # if the popup is already open, close it
+            if popup is not None and popup.winfo_exists():
+                popup.destroy()
+                return
+
+            root = self.__container.winfo_toplevel()
+            popup = tk.Toplevel(root, bg=self.__colour1)
+            popup.title('Help')
+            # keeps the popup attached to and above the main window so it doesn't hide behind it when fullscreen
+            popup.transient(root)
+            popup.attributes('-topmost', True)
+
+            # positions it directly below the help button; only the position is set, so the
+            # window grows to fit however much text it is given
+            x = help_label.winfo_rootx() - 260
+            y = help_label.winfo_rooty() + help_label.winfo_height() + 5
+            popup.geometry(f'+{x}+{y}')
+
+            tk.Label(popup, text=help_text, wraplength=260, justify='left',
+                     bg=self.__colour1, fg=self.__text).pack(pady=15, padx=15)
+
+        # closes the popup if the screen changes while it is still open
+        def close_popup(event):
+            if popup is not None and popup.winfo_exists():
+                popup.destroy()
+
+        help_label.bind('<Button-1>', lambda event: toggle_popup())
+        help_label.bind('<Enter>', lambda event: help_label.configure(bg=self.__border))
+        help_label.bind('<Leave>', lambda event: help_label.configure(bg=self.__colour1))
+        help_label.bind('<Destroy>', close_popup)
+        return help_label
+
     def __set_window_size(self, width, height):
         screen_width = self.__root.winfo_screenwidth()
         screen_height = self.__root.winfo_screenheight()
@@ -557,41 +597,6 @@ class Application:
         # Sets frame for screen and clears all widgets from the screen
         self.clear_container()
 
-        # state variables for toggle_popup function for the help menu,
-        # popup is the Toplevel window and popped is the boolean to track if it is open or not
-        popped = False
-        popup = None
-
-        # checks if the popup is open, if it is then destroys. If it isn't, then makes the window and packs
-        def toggle_popup():
-            nonlocal popped, popup
-            if popped and popup.winfo_exists():
-                popup.destroy()
-            else:
-                popped = True
-                root = self.__container.winfo_toplevel()
-                popup = tk.Toplevel(root, bg=self.__colour1)
-                popup.title("Help")
-                # keep the popup attached to and above the main window to prevent hiding when fullscreen
-                popup.transient(root)
-                popup.attributes("-topmost", True)
-
-                # calculate screen coordinates
-                # then positions it directly below the help button
-                x = help_label.winfo_rootx() - 260
-                y = help_label.winfo_rooty() + help_label.winfo_height() + 5
-                popup.geometry(f"300x160+{x}+{y}")
-
-                # create, wrap and pack help text label inside the popup
-                label = tk.Label(popup, text='To place players, click the desired position and place them on the pitch by clicking. To place a shooter or deliverer, click the attacker already placed on the pitch. To delete players, click the player on the pitch again.',
-                                 wraplength=260,
-                                 justify='left',
-                                 bg = self.__colour1,
-                                 fg = 'black'
-                                 )
-                label.pack(pady=15, padx=15)
-
-
         # create heading container
         heading = tk.Frame(self.__container, bg=self.__colour1)
         heading.pack(fill='x', padx=15)
@@ -611,12 +616,9 @@ class Application:
         name_entry.insert(0, 'Untitled simulation')
         # auto-selects text when clicked
         name_entry.bind('<FocusIn>', lambda event: name_entry.select_range(0, 'end'))
-        help_label = tk.Label(heading, text='?', font=(self.__font, 18), bg=self.__colour1,
-                              fg=self.__colour2, width=2, cursor=self.__hand)
-        help_label.pack(side='right', anchor='e', padx=(8,10), pady=8)
-        help_label.bind('<Button-1>', lambda event: toggle_popup())
-        help_label.bind('<Enter>', lambda event: help_label.configure(bg=self.__border))
-        help_label.bind('<Leave>', lambda event: help_label.configure(bg=self.__colour1))
+        help_label = self.__help_button(heading, 'To place players, choose a player type, then click '
+                                                 'where you want them on the pitch. To remove a player, click them again.')
+        help_label.pack(side='right', anchor='e', padx=(8, 10), pady=8)
 
         #make another frame below header to store main content of the screen
         # adds two columns, one for the pitch graphic and one for the input panel
@@ -653,6 +655,7 @@ class Application:
         # checks if positions are all filled and if the clicks are in range
         def on_canvas_click(event):
             # ignore clicks if no role is selected or if the click is above the pitch
+            error_label_pitch.config(text='')
             if active_role is None or event.y < margin:
                 return
 
@@ -707,7 +710,7 @@ class Application:
 
         error_label_pitch = tk.Label(main_content, text='', font=(self.__font, 11), bg=self.__colour1,
                                fg=self.__error, wraplength=300, justify='left', anchor='w')
-        error_label_pitch.pack(pady=(0, 8), column=0, row=1)
+        error_label_pitch.grid(row=1, column=0, sticky='w', pady=(0, 8))
 
         # role definitions and data structures for tracking placed coordinates
         roles = [('Attacker', 'red'), ('Goalkeeper', 'grey'), ('Shooter', 'yellow'), ('Deliverer', 'blue')]
@@ -758,7 +761,7 @@ class Application:
                                    bg='white', fg=self.__text, anchor='center')
             player_text.pack(fill='x', padx=9, pady=(12,2))
 
-            # bind click and hover events across the card frame, icon and lable so the whole card is clickable
+            # bind click and hover events across the card frame, icon and label so the whole card is clickable
             for part in (player_box, player_icon, player_text):
                 part.bind('<Button-1>', lambda event, r=role, c=colour: toggle_role(r, c))
                 part.bind('<Enter>', lambda event, box=player_box, r=role: (box.configure(highlightbackground=self.__colour2)
@@ -795,7 +798,6 @@ class Application:
         # called when pressed calculate xG
         # validates inputs, converts player pixel coordinates to pitch metres
         def attempt_calculate():
-
             # turns a placed position into a Player object, or None if that player hasn't been placed
             def make_player(position, role):
                 if position is None:
