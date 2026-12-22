@@ -37,21 +37,29 @@ class Defender_Render:
         ys = [pos[1] for pos in attacker_positions]
         xs = [pos[0] for pos in attacker_positions]
         min_x = min(xs)
-        max_x = min(xs)
+        max_x = max(xs)
         min_y = min(ys)
         max_y = max(ys)
+
         dys = [pos[1] for pos in self.zonal_positions]
         min_defender_y = min(dys)
-        attacker_height = max_y - min_y
-        attacker_width = max_x - min_x
         defender_width = 18
         defender_height = 9
+
+        attacker_height = (max_y - min_y) / self.__pitch.get_scale()
+        attacker_width = (max_x - min_x) / self.__pitch.get_scale()
+        attacker_min_depth = (min_y - self.__pitch.get_margin()) / self.__pitch.get_scale()
+
+
         y_scale = attacker_height/defender_height
         x_scale = attacker_width/defender_width
-        y_difference = min_defender_y - min_y
+
+        x_scale = min(max(x_scale, 0.6), 1.5) + 0.5
+        y_scale = min(max(y_scale, 0.6), 1.5) + 0.2
 
         for offset, depth in self.zonal_positions:
-            self.place_in_zone(offset * x_scale, (depth - y_difference) * y_scale)
+            new_depth = (attacker_min_depth + (depth - min_defender_y))*y_scale
+            self.place_in_zone(offset * x_scale, new_depth)
 
     def render_mixed(self, attacker_positions):
         zone_defenders = [self.place_in_zone(offset, depth) for offset, depth in self.mixed_zones]
