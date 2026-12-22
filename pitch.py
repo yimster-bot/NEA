@@ -44,19 +44,19 @@ class Pitch:
     def draw_pitch(self):
         canvas = self.__canvas
 
-        #center circle
+        # center circle
         canvas.create_oval(248.5, 463.5, 431.5, 646.5, outline='white', width=3)
 
         # center dot
         canvas.create_oval(335, 550, 345, 560, fill='white', outline='white')
 
         # penalty box
-        canvas.create_rectangle(340-201.6, 29, 340+201.6, 195, outline='white', width=3)
+        canvas.create_rectangle(340 - 201.6, 29, 340 + 201.6, 195, outline='white', width=3)
 
         # goal box
         canvas.create_rectangle(340 - 91.6, 29, 340 + 91.6, 85, outline='white', width=3)
 
-        #penalty dot
+        # penalty dot
         canvas.create_oval(335, 135, 345, 145, fill='white', outline='white')
 
         # penalty arc
@@ -72,7 +72,7 @@ class Pitch:
         # goal line
         canvas.create_line(0, 30, 680, 30, fill='white', width=3)
 
-        #goal
+        # goal
         canvas.create_rectangle(303.4, 10, 376.6, 30, outline='white', width=3)
 
 
@@ -91,15 +91,24 @@ class Pitch:
     def clear_role(self, role):
         self.__canvas.delete(role)
 
-    def draw_ring(self, pixel_x, pixel_y, role, dashed=False):
+    def draw_ring(self, pixel_x, pixel_y, role, split_role=None):
         # draws an unfilled ring around a player to show they are the shooter or deliverer
+        # if split_role is given, the ring alternates between the two roles' colours
         colour = self.__role_colours[role]
-        if dashed:
-            self.__canvas.create_oval(pixel_x-9, pixel_y-9, pixel_x+9, pixel_y+9,
-                                      outline=colour, width=3, dash=(4, 4), tags=('ring',))
+        if split_role is None:
+            self.__canvas.create_oval(pixel_x - 9, pixel_y - 9, pixel_x + 9, pixel_y + 9,
+                                      outline=colour, width=2, tags=('ring',))
         else:
-            self.__canvas.create_oval(pixel_x-9, pixel_y-9, pixel_x+9, pixel_y+9,
-                                      outline=colour, width=3, tags=('ring',))
+            other_colour = self.__role_colours[split_role]
+            # 8 arcs of 45 degrees each, switching colour every arc
+            for i in range(8):
+                if i % 2 == 0:
+                    arc_colour = colour
+                else:
+                    arc_colour = other_colour
+                self.__canvas.create_arc(pixel_x - 9, pixel_y - 9, pixel_x + 9, pixel_y + 9,
+                                         start=i * 45, extent=45, style=tk.ARC,
+                                         outline=arc_colour, width=2, tags=('ring',))
 
     def clear_rings(self):
         # removes every ring but leaves the players
@@ -107,3 +116,4 @@ class Pitch:
 
     def clear_canvas(self):
         self.__canvas.delete('player')
+        self.__canvas.delete('ring')

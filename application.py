@@ -660,9 +660,8 @@ class Application:
             shooter = single_pos['Shooter']
             deliverer = single_pos['Deliverer']
             if shooter is not None and shooter == deliverer:
-                # same attacker has both roles: yellow ring with a dashed blue ring on top
-                self.__pitch.draw_ring(*shooter, 'Shooter')
-                self.__pitch.draw_ring(*deliverer, 'Deliverer', dashed=True)
+                # same attacker has both roles: ring split into yellow and blue sections
+                self.__pitch.draw_ring(*shooter, 'Shooter', split_role='Deliverer')
             else:
                 if shooter is not None:
                     self.__pitch.draw_ring(*shooter, 'Shooter')
@@ -750,6 +749,9 @@ class Application:
         error_label_pitch = tk.Label(main_content, text='', font=(self.__font, 11), bg=self.__colour1,
                                fg=self.__error, wraplength=300, justify='left', anchor='w')
         error_label_pitch.grid(row=1, column=0, sticky='w', pady=(0, 8))
+
+        reset_button = self.__button(main_content, 'Reset', self.__pitch.clear_canvas)
+        reset_button.grid(row=2, column=0, sticky='w', pady=(0, 8))
 
         # role definitions and data structures for tracking placed coordinates
         roles = [('Attacker', 'red'), ('Goalkeeper', 'grey'), ('Shooter', 'yellow'), ('Deliverer', 'blue')]
