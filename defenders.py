@@ -11,7 +11,7 @@ class Defender_Render:
     def render(self, attacker_positions):
         self.__pitch.clear_role('Defender')
         if self.__defender_shape == 'Zonal':
-            self.render_zonal()
+            self.render_zonal(attacker_positions)
         if self.__defender_shape == 'Man marking':
             self.render_man_marking(attacker_positions)
         if self.__defender_shape == 'Mixed':
@@ -30,9 +30,19 @@ class Defender_Render:
         defender_y = max(attacker_y - goal_side, self.__pitch.get_margin())
         self.__pitch.draw_players(attacker_x, defender_y, 'Defender')
 
-    def render_zonal(self):
+    def render_zonal(self, attacker_positions):
+        if not attacker_positions:
+            return
+
+        ys = [pos[1] for pos in attacker_positions]
+        min_y = min(ys)
+        max_y = max(ys)
+        scale = max_y - min_y
+        if scale == 0:
+            scale = 1
+
         for offset, depth in self.zonal_positions:
-            self.place_in_zone(offset, depth)
+            self.place_in_zone(offset * scale, depth * scale)
 
     def render_mixed(self, attacker_positions):
         zone_defenders = [self.place_in_zone(offset, depth) for offset, depth in self.mixed_zones]
