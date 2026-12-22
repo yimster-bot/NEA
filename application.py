@@ -9,7 +9,8 @@ from player import Player
 from simulation_input import Simulation_Input
 from xg_model import xG_Model
 from feature_calculation import Feature_Calculation
-from db_setup import get_connection, find_user, add_user, check_email_exist, recent_sims, all_sims
+from manage_simulation import Manage_Simulation
+from db_setup import get_connection
 
 #Input validation for the login screen and create account screen are defined outside the class because it can be recycled for both pages
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$")
@@ -153,6 +154,21 @@ class Application:
 
 
     # ---------- screens ----------
+    def __start_session(self, user):
+        # stores the logged in user and makes the simulation manager for them
+        # called after a successful login or account creation
+        self.__current_user = user
+        self.__manager = Manage_Simulation('simulations', self.__db_connection, user)
+
+    def logout(self):
+        # logs the user out, forgets their simulation manager and returns to the login screen
+        self.__current_user.logout()
+        self.__current_user = None
+        self.__manager = None
+        self.__root.minsize(360, 460)
+        self.__set_window_size(420, 520)
+        self.login_screen()
+
     def login_screen(self):
         self.clear_container()
         card = tk.Frame(self.__container, bg=self.__colour1)
@@ -193,22 +209,20 @@ class Application:
             if problem:
                 error_label.config(text=problem)
                 return
-            #if passed the two tests before, then tries to locate the User from the Users table in the database
+            #if passed the two tests before, makes a User object and tries to log in with the details entered
+            user = User(self.__db_connection)
             try:
-                found = find_user(self.__db_connection, email, password)
+                logged_in = user.login(email, password)
             #if there is a connection problem with the database, will display error message
             except Exception as error:
                 print('LOGIN ERROR:', repr(error))
                 error_label.config(text='Could not reach the database, please try again')
                 return
             #if User with matching email and password not found, will display error message
-            if not found:
+            if not logged_in:
                 error_label.config(text='Invalid email or password')
                 return
-            user = User(*found)          # User(userID, name, email) - matches user entry
-            self.__current_user = user
-            if self.__manager is not None:
-                self.__manager.current_user = user
+            self.__start_session(user)
             self.__set_window_size(1280, 800)
             self.general_loading_screen('Login successful, loading home page', self.home_screen) #displays successful message and switches screen
 
@@ -330,32 +344,20 @@ class Application:
                 error_label.config(text='Passwords not matching')
                 return
 
-            # checks for email clashes in the Users table in the database
+            # makes a User object and creates the account, which also logs into it
+            # create_account returns an error message if the email is already used, otherwise None
+            user = User(self.__db_connection)
             try:
-                found = check_email_exist(self.__db_connection, email)
+                problem = user.create_account(fname, lname, organisation, email, password)
             # if there is a connection problem with the database, will display error message
             except Exception as error:
-                print('LOGIN ERROR:', repr(error))
+                print('CREATE ACCOUNT ERROR:', repr(error))
                 error_label.config(text='Could not reach the database, please try again')
                 return
-            #if User matching email is found, display error message as one email address can only have one account
-            if found:
-                error_label.config(text='This email already has an account')
+            if problem:
+                error_label.config(text=problem)
                 return
-
-            #adds new user to the database
-            add_user(self.__db_connection, fname, lname, organisation, email, password)
-            refind = find_user(self.__db_connection, email, password)
-
-            #in case error occurs during adding user
-            if refind is None:
-                error_label.config(text='Account could not be created, please try again')
-                return
-            user = User(*refind)  # User(userID, name, email) - matches user entry
-            #logs in with the new account automatically
-            self.__current_user = user
-            if self.__manager is not None:
-                self.__manager.current_user = user
+            self.__start_session(user)
             self.__set_window_size(1280, 800)
             self.general_loading_screen('Account creation successful, loading home page', self.home_screen)
 
@@ -459,10 +461,13 @@ class Application:
         nav_item('+', 'New Simulation', lambda: self.general_loading_screen('Loading simulation creation page', self.new_simulation_screen))
         nav_item('⇄', 'Compare', lambda: self.general_loading_screen('Loading comparison page', self.comparison_screen))
         nav_item('⚙', 'Settings', lambda: self.general_loading_screen('Loading settings', self.settings_screen))
+        nav_item('⎋', 'Log out', self.logout)
 
         #display titles for recent sim section
-        #calls recent_sims function for the current user from the db setup file to see if there are any previous simulations, returns the most recent four simulations
-        recents = recent_sims(self.__db_connection, self.__current_user.get_userID())
+        #gets all of the current user's simulations, newest first, from the simulation manager
+        #the first four are the most recent, shown in the recently saved section
+        simulations = self.__manager.list_simulations('date')
+        recents = simulations[:4]
         tk.Label(main_content, text=' ', font=(self.__font, 5, 'bold'),
                  bg=self.__colour1, fg=self.__colour2, anchor='w').pack(fill='x', padx=20)
         tk.Label(main_content, text='Home page', font=(self.__font, 24, 'bold'),
@@ -551,8 +556,7 @@ class Application:
         # adds each record to the bottom of the table and returns unique row id
         # stores file_path in dictionary keyed by row_id so the path stays hidden from the UI
         file_paths = {}
-        for simulation_id, name, saved_date, best_xg, file_path in all_sims(self.__db_connection,
-                                                                            self.__current_user.get_userID()):
+        for simulation_id, name, saved_date, best_xg, file_path in simulations:
             row_id = files.insert('', 'end', values=(name, saved_date, f'{best_xg:.2f}'))
             file_paths[row_id] = file_path
 
@@ -636,7 +640,7 @@ class Application:
             self.__renderer = Defender_Render(self.__pitch, shape)
 
             # combine general attackers and the shooter if placed into a single list of markable targets
-            markable = attacker_pos + ([single_pos['Shooter']] if single_pos['Shooter'] else [])
+            markable = attacker_pos
             self.__renderer.render(markable)
 
         # Frame for contextual inputs, so event type, delivery, defense setup, choosing player types
@@ -650,6 +654,20 @@ class Application:
 
         clicker.columnconfigure((0, 1, 2, 3), weight=1, uniform='recent')
 
+        def draw_rings():
+            # clears all rings, then redraws them for the current shooter and deliverer
+            self.__pitch.clear_rings()
+            shooter = single_pos['Shooter']
+            deliverer = single_pos['Deliverer']
+            if shooter is not None and shooter == deliverer:
+                # same attacker has both roles: yellow ring with a dashed blue ring on top
+                self.__pitch.draw_ring(*shooter, 'Shooter')
+                self.__pitch.draw_ring(*deliverer, 'Deliverer', dashed=True)
+            else:
+                if shooter is not None:
+                    self.__pitch.draw_ring(*shooter, 'Shooter')
+                if deliverer is not None:
+                    self.__pitch.draw_ring(*deliverer, 'Deliverer')
 
         # function that runs every single time the canvas is clicked, creates player ovals
         # checks if positions are all filled and if the clicks are in range
@@ -659,28 +677,49 @@ class Application:
             if active_role is None or event.y < margin:
                 return
 
+            role = active_role[0]
+
+            # shooter and deliverer are chosen by clicking an attacker that is already placed
+            if role == 'Shooter' or role == 'Deliverer':
+                for attacker_x, attacker_y in attacker_pos:
+                    if abs(event.x - attacker_x) <= 5 and abs(event.y - attacker_y) <= 5:
+                        if single_pos[role] == (attacker_x, attacker_y):
+                            # clicking the same attacker again removes the role
+                            single_pos[role] = None
+                        else:
+                            single_pos[role] = (attacker_x, attacker_y)
+                        draw_rings()
+                        update_defenders()
+                        return
+                # clicked somewhere with no attacker
+                error_label_pitch.config(text=f'Click on an attacker to make them the {role.lower()}')
+                return
+
             # clicking on an attacker that is already placed removes it instead of placing a new player
             for attacker_x, attacker_y in attacker_pos:
                 if abs(event.x - attacker_x) <= 5 and abs(event.y - attacker_y) <= 5:
                     self.__pitch.clear_player(attacker_x, attacker_y)
                     attacker_pos.remove((attacker_x, attacker_y))
+                    # if the deleted attacker was the shooter or deliverer, remove that role too
+                    for ring_role in ('Shooter', 'Deliverer'):
+                        if single_pos[ring_role] == (attacker_x, attacker_y):
+                            single_pos[ring_role] = None
+                    draw_rings()
                     update_defenders()
                     return
 
-            for role, position in single_pos.items():
-                if position is None:
-                    continue
-                player_x, player_y = position
-                if abs(event.x - player_x) <= 5 and abs(event.y - player_y) <= 5:
-                    self.__pitch.clear_player(player_x, player_y)
-                    single_pos[role] = None
+            # clicking on the goalkeeper removes them
+            goalkeeper = single_pos['Goalkeeper']
+            if goalkeeper is not None:
+                keeper_x, keeper_y = goalkeeper
+                if abs(event.x - keeper_x) <= 5 and abs(event.y - keeper_y) <= 5:
+                    self.__pitch.clear_player(keeper_x, keeper_y)
+                    single_pos['Goalkeeper'] = None
                     update_defenders()
                     return
 
             role = active_role[0]
             x, y = event.x, event.y
-
-
 
             if role == 'Attacker':
                 # maximum 11 attackers

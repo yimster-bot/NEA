@@ -38,6 +38,7 @@ class Pitch:
         return self.__canvas
 
     def to_pixels(self, across, depth):
+        #converts pitch coordinates to pixel coordinates
         return across*self.__scale, self.__margin+depth*self.__scale
 
     def draw_pitch(self):
@@ -89,6 +90,20 @@ class Pitch:
 
     def clear_role(self, role):
         self.__canvas.delete(role)
+
+    def draw_ring(self, pixel_x, pixel_y, role, dashed=False):
+        # draws an unfilled ring around a player to show they are the shooter or deliverer
+        colour = self.__role_colours[role]
+        if dashed:
+            self.__canvas.create_oval(pixel_x-9, pixel_y-9, pixel_x+9, pixel_y+9,
+                                      outline=colour, width=3, dash=(4, 4), tags=('ring',))
+        else:
+            self.__canvas.create_oval(pixel_x-9, pixel_y-9, pixel_x+9, pixel_y+9,
+                                      outline=colour, width=3, tags=('ring',))
+
+    def clear_rings(self):
+        # removes every ring but leaves the players
+        self.__canvas.delete('ring')
 
     def clear_canvas(self):
         self.__canvas.delete('player')

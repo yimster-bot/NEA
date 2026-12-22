@@ -53,21 +53,6 @@ def add_user(connection, first_name, last_name, organisation, email, password):
         return False
 
 
-def find_user(connection, email, password):
-    """Returns (UserID, 'First Last', Email) if the details are right, otherwise None."""
-    row = connection.execute(
-        'SELECT UserID, First_Name, Last_Name, Email, Password FROM Users WHERE Email = ?',
-        (email.lower(),)).fetchone()
-    if row and hash_password(password) == row[4]:
-        return row[0], row[1] + ' ' + row[2], row[3]
-    return None
-
-
-def check_email_exist(connection, email):
-    row = connection.execute(
-        'SELECT Email FROM Users WHERE Email = ?', (email.lower(),)).fetchone()
-    return row is not None
-
 def delete_user(connection, user_id):
     """Deletes the user and their saved simulations. Returns True if a user was deleted."""
     connection.execute('DELETE FROM Previous_Simulations WHERE UserID = ?', (user_id,))
@@ -75,24 +60,5 @@ def delete_user(connection, user_id):
     connection.commit()
     return cursor.rowcount > 0
 
-def recent_sims(connection, user_id):
-    """Returns the user's 4 most recent simulations as (SimulationID, Simulation_Name, Date, Best_xG, File_Path)."""
-    return connection.execute(
-        'SELECT SimulationID, Simulation_Name, Date, Best_xG, File_Path FROM Previous_Simulations '
-        'WHERE UserID = ? ORDER BY Date DESC, SimulationID DESC LIMIT 4',
-        (user_id,)).fetchall()
-
-def all_sims(connection, user_id):
-    """Returns all of the user's simulations, newest first, as (SimulationID, Simulation_Name, Date, Best_xG, File_Path)."""
-    return connection.execute(
-        'SELECT SimulationID, Simulation_Name, Date, Best_xG, File_Path FROM Previous_Simulations '
-        'WHERE UserID = ? ORDER BY Date DESC, SimulationID DESC',
-        (user_id,)).fetchall()
-
-
-connection = get_connection()
-
-print(connection.execute('SELECT * FROM Users').fetchall())
-print(connection.execute('SELECT * from Previous_Simulations order by date desc').fetchall())
 
 
