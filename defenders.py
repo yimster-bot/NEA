@@ -98,7 +98,3 @@ class Defender_Render:
     def render_man_marking(self, attacker_positions):
         for attacker_x, attacker_y in attacker_positions[:self.max_defenders]:
             self.mark(attacker_x, attacker_y)
-
-    def render_zonal(self):
-        for offset, depth in self.zonal_positions:
-            self.place_in_zone(offset, depth)
