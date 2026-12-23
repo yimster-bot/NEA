@@ -722,7 +722,7 @@ class Application:
 
             if role == 'Attacker':
                 # maximum 11 attackers
-                if len(attacker_pos) > 9:#10:
+                if len(attacker_pos) > 10:
                     error_label_pitch.config(text='Maximum players reached, cannot add another player')
                     return
                 attacker_pos.append((x, y))
@@ -739,6 +739,14 @@ class Application:
 
             print(f'{role} placed at: {x}, {y}')
 
+        def reset_pitch():
+            # removes every player from the pitch and from the stored positions
+            self.__pitch.clear_canvas()
+            attacker_pos.clear()
+            for role in single_pos:
+                single_pos[role] = None
+            error_label_pitch.config(text='')
+
         # canvas creation for player input
         canvas = self.__pitch.create_canvas(main_content)
         canvas.grid(row=0, column=0, sticky='nw', pady=5)
@@ -750,7 +758,7 @@ class Application:
                                fg=self.__error, wraplength=300, justify='left', anchor='w')
         error_label_pitch.grid(row=1, column=0, sticky='w', pady=(0, 8))
 
-        reset_button = self.__button(main_content, 'Reset', self.__pitch.clear_canvas)
+        reset_button = self.__button(main_content, 'Reset', reset_pitch)
         reset_button.grid(row=2, column=0, sticky='w', pady=(0, 8))
 
         # role definitions and data structures for tracking placed coordinates

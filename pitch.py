@@ -64,7 +64,7 @@ class Pitch:
 
         # corners
         canvas.create_oval(-10, 20, 10, 40, outline='white', width=3)
-        canvas.create_oval(670, 20, 690, 40, outline='white', width=3)
+        canvas.create_oval(669, 20, 689, 40, outline='white', width=3)
 
         # pitch (covers the area above the goal line, same colour as the app background)
         canvas.create_rectangle(0, 0, 690, 30, fill='#F9F9F9', outline='#F9F9F9')
@@ -77,18 +77,23 @@ class Pitch:
 
 
     def draw_players(self, pixel_x, pixel_y, role):
+        #creates a coloured oval according to role of player
         colour = self.__role_colours[role]
         return self.__canvas.create_oval(pixel_x-5, pixel_y-5, pixel_x+5, pixel_y+5,
                                          fill=colour, outline=colour, width=2, tags=('player', role))
 
     def clear_player(self, pixel_x, pixel_y):
+        #deletes specific player from canvas
         for item in self.__canvas.find_withtag('player'):
+            # bounds of the players
             x1, y1, x2, y2 = self.__canvas.coords(item)
+            # if the center of the bounds is the input coordinate, then delete player
             if (x1+x2)/2 == pixel_x and (y1+y2)/2 == pixel_y:
                 self.__canvas.delete(item)
                 return
 
     def clear_role(self, role):
+        #deletes role
         self.__canvas.delete(role)
 
     def draw_ring(self, pixel_x, pixel_y, role, split_role=None):
@@ -115,5 +120,6 @@ class Pitch:
         self.__canvas.delete('ring')
 
     def clear_canvas(self):
+        #clears entire canvas
         self.__canvas.delete('player')
         self.__canvas.delete('ring')
