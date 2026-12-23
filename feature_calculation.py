@@ -16,7 +16,7 @@ class Feature_Calculation:
 
     def calculate_distance(self, st_pos):
         #straight line distance between shooter and the center of the goal
-        dy=st_pos.get_real_y()
+        dy=105-st_pos.get_real_y()
         dx=abs(34-st_pos.get_real_x())
         return math.sqrt(dx**2 + dy**2)
 
@@ -24,12 +24,12 @@ class Feature_Calculation:
     def calculate_angle(self, st_pos):
         #calculates angle of the shooters position using the cosine rule
         # the angle is the angle between the two straight lines going from the shooter to each corner of the goal
-        left_post = [30.34, 0]
-        right_post =[37.66, 0]
-        c = math.sqrt(st_pos.get_real_y()**2 + abs(left_post[0]-st_pos.get_real_x)**2)
-        b = math.sqrt(st_pos.get_real_y()**2 + abs(right_post[0]-st_pos.get_real_x)**2)
+        left_post = [30.34, 105]
+        right_post =[37.66, 105]
+        c = math.sqrt((105-st_pos.get_real_y())**2 + abs(left_post[0]-st_pos.get_real_x())**2)
+        b = math.sqrt((105-st_pos.get_real_y())**2 + abs(right_post[0]-st_pos.get_real_x())**2)
         a = 7.32
-        return np.arccos((b**2 + c**2 - a**2)/(2*b*c))
+        return math.degrees(np.arccos((b**2 + c**2 - a**2)/(2*b*c)))
 
 
     def calculate_gk_distance(self, st_pos, gk_pos):
