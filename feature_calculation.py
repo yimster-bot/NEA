@@ -1,3 +1,6 @@
+import math
+import numpy as np
+
 class Feature_Calculation:
     def __init__(self, scaler_path):
         self.__scaler_path = scaler_path
@@ -12,13 +15,29 @@ class Feature_Calculation:
         pass
 
     def calculate_distance(self, st_pos):
-        pass
+        #straight line distance between shooter and the center of the goal
+        dy=st_pos.get_real_y()
+        dx=abs(34-st_pos.get_real_x())
+        return math.sqrt(dx**2 + dy**2)
+
 
     def calculate_angle(self, st_pos):
-        pass
+        #calculates angle of the shooters position using the cosine rule
+        # the angle is the angle between the two straight lines going from the shooter to each corner of the goal
+        left_post = [30.34, 0]
+        right_post =[37.66, 0]
+        c = math.sqrt(st_pos.get_real_y()**2 + abs(left_post[0]-st_pos.get_real_x)**2)
+        b = math.sqrt(st_pos.get_real_y()**2 + abs(right_post[0]-st_pos.get_real_x)**2)
+        a = 7.32
+        return np.arccos((b**2 + c**2 - a**2)/(2*b*c))
+
 
     def calculate_gk_distance(self, st_pos, gk_pos):
-        pass
+        # straight line distance between shooter and the goalkeeper
+        dy=abs(st_pos.get_real_y()-gk_pos.get_real_y())
+        dx = abs(st_pos.get_real_x()-gk_pos.get_real_x())
+        return math.sqrt(dy**2 + dx**2)
+
 
     def normalise(self, value, min_val, max_val):
         pass
