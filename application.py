@@ -835,7 +835,7 @@ class Application:
 
         tk.Label(input_frame, text='Delivery type', font=(self.__font, 11, 'bold'), bg=self.__colour1,
                  fg=self.__text, anchor='w').pack(fill='x', padx=20, pady=(0, 2))
-        del_types = ['Inswinging', 'Outswinging', 'Straight', 'Through ball', 'No delivery']
+        del_types = ['Inswinging', 'Outswinging', 'Straight', 'Through ball', 'Other/No Technique', 'No delivery']
         delivery_type = self.__dropdown(input_frame, del_types)
         delivery_type.pack(fill='x', padx=20, pady=(0, 12))
 

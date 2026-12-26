@@ -16,8 +16,8 @@ class Feature_Calculation:
 
     def calculate_distance(self, st_pos):
         #straight line distance between shooter and the center of the goal
-        dy=105-st_pos.get_real_y()
-        dx=abs(34-st_pos.get_real_x())
+        dx=105-st_pos.get_real_x()
+        dy=abs(34-st_pos.get_real_y())
         return math.sqrt(dx**2 + dy**2)
 
 
@@ -26,10 +26,15 @@ class Feature_Calculation:
         # the angle is the angle between the two straight lines going from the shooter to each corner of the goal
         left_post = [30.34, 105]
         right_post =[37.66, 105]
-        c = math.sqrt((105-st_pos.get_real_y())**2 + abs(left_post[0]-st_pos.get_real_x())**2)
-        b = math.sqrt((105-st_pos.get_real_y())**2 + abs(right_post[0]-st_pos.get_real_x())**2)
+        c = math.sqrt((105-st_pos.get_real_x())**2 + abs(left_post[0]-st_pos.get_real_y())**2)
+        b = math.sqrt((105-st_pos.get_real_x())**2 + abs(right_post[0]-st_pos.get_real_y())**2)
         a = 7.32
-        return math.degrees(np.arccos((b**2 + c**2 - a**2)/(2*b*c)))
+        if b==0 or c==0:
+            return 0
+        cos_angle = (b ** 2 + c ** 2 - a ** 2) / (2 * b * c)
+        # rounding errors can push the value just outside -1 to 1, where arccos fails
+        cos_angle = max(-1, min(1, cos_angle))
+        return math.degrees(math.acos(cos_angle))
 
 
     def calculate_gk_distance(self, st_pos, gk_pos):
