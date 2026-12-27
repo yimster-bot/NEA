@@ -1,6 +1,8 @@
 import json
 import os
 import csv
+import pickle
+
 from player import Player
 from feature_calculation import Feature_Calculation
 
@@ -118,35 +120,41 @@ class Data_Processor:
             return 'Other/No technique'
         return technique['name']
 
-    def cluster_defenders(self, shot):
-        teammate = []
-        defender = []
-        gk = []
-        man_count=0
-        for player in shot['shot'].get('freeze_frame', []):
-            if player['teammate']:
-                teammate.append(player['location'])
-            elif player['position']['name'] == 'Goalkeeper':
-                gk.append(player['location'])
-            else:
-                defender.append(player['location'])
-
-        for i in teammate:
-            for j in defender:
-                distance = self.__calculator.calculate_gk_distance(i, j)
-                if distance <= 2:
-                    man_count+=1
-
-        if man_count<7:
-            return 'Mixed'
-        elif man_count>7:
-            return 'Man Marking'
-        else:
+    def cluster_defenders(self, attacker_positions, defender_positions):
+        if not attacker_positions or not defender_positions:
             return 'Zonal'
+
+        marking = 0
+        for defender_x, defender_y in defender_positions:
+            for attacker_x, attacker_y in attacker_positions:
+                if (defender_x-attacker_x)**2 + (defender_y-attacker_y)**2 <= 4:
+                    marking += 1
+                    break
+
+        fraction = marking/len(defender_positions)
+        if fraction < 0.15:
+            return 'Zonal'
+        elif fraction < 0.35:
+            return 'Mixed'
+        else:
+            return 'Man marking'
 
 
     def normalise_save(self, dataset):
-        pass
+        scaler = {}
+        for column in ('distance', 'angle', 'gk_distance'):
+            values = [row[column] for row in dataset]
+            min_val = min(values)
+            max_val = max(values)
+            scaler[column+'_min'] = min_val
+            scaler[column+'_max'] = max_val
+            for row in dataset:
+                row[column] = (row[column] - min_val)/(max_val - min_val)
+
+        with open('scaler.pkl', 'wb') as file:
+            pickle.dump(scaler, file)
+
+        self.save_csv(dataset)
 
     def save_csv(self, dataset):
         #writes dictionary as rows
