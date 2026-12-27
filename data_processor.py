@@ -22,7 +22,7 @@ class Data_Processor:
         for file_name in sorted(os.listdir(self.__raw_data_path)):
             if file_name.endswith('.json'):
                 file_paths.append(os.path.join(self.__raw_data_path, file_name))
-        return file_paths[:20]
+        return file_paths
 
     def filter_set_pieces(self, events):
         # keeps only shots that came from a corner or free kick, excluding penalties
@@ -59,23 +59,22 @@ class Data_Processor:
             self.__skipped['direct kick with head/other'] += 1
             return None
 
-        #sets location of goalie and opposing team players
+        #sets location of goalie, opposing team and team players
         #if there is no goalkeeper then the shot is skipped
         # if there is no freeze frame, the shot is skipped as it would return an empty list
         # which is then skipped for having no goalkeeper
         goalkeeper = None
+        attacker_positions = []
         defender_positions = []
         for player in shot['shot'].get('freeze_frame', []):
             if player['teammate']:
-                continue
-            if player['position']['name'] == 'Goalkeeper':
+                attacker = self.to_player(player['location'], 'Attacker')
+                attacker_positions.append((attacker.get_real_x(), attacker.get_real_y()))
+            elif player['position']['name'] == 'Goalkeeper':
                 goalkeeper = self.to_player(player['location'], 'Goalkeeper')
             else:
                 defender = self.to_player(player['location'], 'Defender')
                 defender_positions.append((defender.get_real_x(), defender.get_real_y()))
-        if goalkeeper is None:
-            self.__skipped['no goalkeeper'] += 1
-            return None
 
         shooter = self.to_player(shot['location'], 'Shooter')
 
@@ -98,7 +97,7 @@ class Data_Processor:
             'gk_distance': self.__calculator.calculate_gk_distance(shooter, goalkeeper),
             'body_part': body_part,
             'delivery_type': delivery_type,
-            'defender_shape': self.cluster_defenders(defender_positions),
+            'defender_shape': self.cluster_defenders(attacker_positions, defender_positions),
             'event_type': event_type,
             'goal': goal
         }
@@ -121,14 +120,18 @@ class Data_Processor:
         return technique['name']
 
     def cluster_defenders(self, attacker_positions, defender_positions):
+        # classifies the defensive shape by the fraction of defenders standing within 2m of an attacker
+        # no defenders or no attackers means nobody is being marked, so it counts as zonal
         if not attacker_positions or not defender_positions:
             return 'Zonal'
 
         marking = 0
         for defender_x, defender_y in defender_positions:
             for attacker_x, attacker_y in attacker_positions:
+                # compares squared distance to 2 squared, so no square root is needed
                 if (defender_x-attacker_x)**2 + (defender_y-attacker_y)**2 <= 4:
                     marking += 1
+                    # this defender is marking someone, so stop checking other attackers
                     break
 
         fraction = marking/len(defender_positions)
@@ -141,6 +144,7 @@ class Data_Processor:
 
 
     def normalise_save(self, dataset):
+        # scales each continuous feature to between 0 and 1, and saves the min and max values used
         scaler = {}
         for column in ('distance', 'angle', 'gk_distance'):
             values = [row[column] for row in dataset]
@@ -151,6 +155,7 @@ class Data_Processor:
             for row in dataset:
                 row[column] = (row[column] - min_val)/(max_val - min_val)
 
+        # pickle saves the dictionary to a file so the app can load exactly the same values
         with open('scaler.pkl', 'wb') as file:
             pickle.dump(scaler, file)
 
@@ -186,4 +191,8 @@ class Data_Processor:
         print(f'Set-piece shots kept: {len(dataset)}')
         print(f'Shots skipped: {self.__skipped}')
         print(f'Goals: {sum(row["goal"] for row in dataset)}')
-        self.save_csv(dataset)
+        self.normalise_save(dataset)
+
+
+processor = Data_Processor('/Users/yim1201/Desktop/Python/open-data/data/events', 'cleaned_data.csv')
+processor.run()
