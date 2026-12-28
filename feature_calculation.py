@@ -1,8 +1,14 @@
 import math
+import pickle
 import numpy as np
 
 class Feature_Calculation:
     def __init__(self, scaler_path):
+        # the options for each category, in the order their one-hot columns appear in the feature vector
+        self.__delivery_types = ['Inswinging', 'Outswinging', 'Straight', 'Through Ball', 'Other/No technique', 'Direct']
+        self.__defender_shapes = ['Zonal', 'Mixed', 'Man marking']
+        self.__event_types = ['Corner', 'Free Kick']
+        self.__body_parts = ['Right Foot', 'Left Foot', 'Head', 'Other']
         self.__scaler_path = scaler_path
         self.__dist_min = None
         self.__dist_max = None
@@ -12,7 +18,15 @@ class Feature_Calculation:
         self.__gk_max = None
 
     def load_scaler(self):
-        pass
+        # reads the min and max values saved by Data_Processor.normalise_save()
+        with open('scaler.pkl', 'rb') as file:
+            scaler = pickle.load(file)
+            self.__dist_min = scaler['distance_min']
+            self.__dist_max = scaler['distance_max']
+            self.__angle_min = scaler['angle_min']
+            self.__angle_max = scaler['angle_max']
+            self.__gk_min = scaler['gk_distance_min']
+            self.__gk_max = scaler['gk_distance_max']
 
     def calculate_distance(self, st_pos):
         #straight line distance between shooter and the center of the goal
@@ -45,7 +59,20 @@ class Feature_Calculation:
 
 
     def normalise(self, value, min_val, max_val):
-        pass
+        # min-max normalisation: the minimum becomes 0 and the maximum becomes 1
+        return (value-min_val) / (max_val-min_val)
+
+    def one_hot(self, value, options):
+        if value not in options:
+            raise ValueError(f'Unknown category: {value}')
+        return [1 if value == option else 0 for option in options]
+
 
     def build_feature_vector(self, norm_distance, norm_gk_distance, norm_angle, delivery_type, defender_shape, event_type, body_part):
-        pass
+        # 18 numbers in a fixed order, used for both training and prediction
+        vector = [norm_distance, norm_angle, norm_gk_distance]
+        vector += self.one_hot(delivery_type, self.__delivery_types)
+        vector += self.one_hot(defender_shape, self.__defender_shapes)
+        vector += self.one_hot(event_type, self.__event_types)
+        vector += self.one_hot(body_part, self.__body_parts)
+        return vector

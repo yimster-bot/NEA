@@ -76,6 +76,10 @@ class Data_Processor:
                 defender = self.to_player(player['location'], 'Defender')
                 defender_positions.append((defender.get_real_x(), defender.get_real_y()))
 
+        if goalkeeper is None:
+            self.__skipped['no goalkeeper'] += 1
+            return None
+
         shooter = self.to_player(shot['location'], 'Shooter')
 
         #determines event type
