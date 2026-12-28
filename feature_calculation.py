@@ -19,7 +19,7 @@ class Feature_Calculation:
 
     def load_scaler(self):
         # reads the min and max values saved by Data_Processor.normalise_save()
-        with open('scaler.pkl', 'rb') as file:
+        with open(self.__scaler_path, 'rb') as file:
             scaler = pickle.load(file)
             self.__dist_min = scaler['distance_min']
             self.__dist_max = scaler['distance_max']
@@ -68,7 +68,7 @@ class Feature_Calculation:
         return [1 if value == option else 0 for option in options]
 
 
-    def build_feature_vector(self, norm_distance, norm_gk_distance, norm_angle, delivery_type, defender_shape, event_type, body_part):
+    def build_feature_vector(self, norm_distance, norm_angle, norm_gk_distance, delivery_type, defender_shape, event_type, body_part):
         # 18 numbers in a fixed order, used for both training and prediction
         vector = [norm_distance, norm_angle, norm_gk_distance]
         vector += self.one_hot(delivery_type, self.__delivery_types)
