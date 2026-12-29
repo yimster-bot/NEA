@@ -63,6 +63,7 @@ class Feature_Calculation:
         return (value-min_val) / (max_val-min_val)
 
     def one_hot(self, value, options):
+        # makes the chosen value 1 and all the other options 0 for building feature vectors
         if value not in options:
             raise ValueError(f'Unknown category: {value}')
         return [1 if value == option else 0 for option in options]

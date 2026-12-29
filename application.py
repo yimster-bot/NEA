@@ -829,7 +829,7 @@ class Application:
 
         tk.Label(input_frame, text='Defender configuration', font=(self.__font, 11, 'bold'), bg=self.__colour1,
                  fg=self.__text, anchor='w').pack(fill='x', padx=20, pady=(0, 2))
-        d_configs = ['Zonal', 'Man marking', 'Mixed', 'No defense']
+        d_configs = ['Zonal', 'Man marking', 'Mixed']
         defender_configuration = self.__dropdown(input_frame, d_configs, command= update_defenders)
         defender_configuration.pack(fill='x', padx=20, pady=(0, 12))
 
