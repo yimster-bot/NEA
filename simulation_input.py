@@ -44,19 +44,13 @@ class Simulation_Input:
         return self.__body_parts
 
     def check_direct(self):
-        self.__is_direct = False
-        if self.__event_type == 'Free kick' and self.__st_pos is not None and self.__deliverer_pos is not None:
-            gap_x = self.__st_pos.get_real_x() - self.__deliverer_pos.get_real_x()
-            gap_y = self.__st_pos.get_real_y() - self.__deliverer_pos.get_real_y()
-
-            if gap_x**2 + gap_y **2 <=1:
-                self.__is_direct = True
-
+        # a kick is direct if the 'Direct' delivery type is chosen
+        # no need if statement, gives true or false on it's own
+        self.__is_direct = self.__delivery_type == 'Direct'
         if self.__is_direct:
-            self.__delivery_type = -1
-            self.__body_parts = [1, 2]
+            self.__body_parts = ['Right Foot', 'Left Foot']
         else:
-            self.__body_parts = [0, 1, 2, 3]
+            self.__body_parts = ['Right Foot', 'Left Foot', 'Head', 'Other']
 
 
     def validate(self, pitch_length, pitch_width):
@@ -68,6 +62,10 @@ class Simulation_Input:
             return 'Place a deliverer on the pitch'
         if self.__gk_pos is None:
             return 'Place a goalkeeper on the pitch'
+        if self.__delivery_type == 'Direct' and not self.__is_direct:
+            return 'For a direct kick, the shooter must be placed on the deliverer'
+        if self.__is_direct and self.__delivery_type != 'Direct':
+            return 'Shooter is on the deliverer, so choose Direct as the delivery type'
         # direct shots from corners aren't supported, as they are too rare in the training data
         if self.__event_type == 'Corner' and self.__st_pos is not None and self.__deliverer_pos is not None:
             gap_x = self.__st_pos.get_real_x() - self.__deliverer_pos.get_real_x()

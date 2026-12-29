@@ -46,6 +46,7 @@ class Application:
         self.__manager = None # ManageSimulation
         self.__display = None # ResultsDisplay, built per results screen
         self.__db_connection = None
+        self.__xg_results = None
 
         # main colours and design of the application
         self.__colour1 = '#F9F9F9'
@@ -69,8 +70,12 @@ class Application:
         self.__db_connection = get_connection()
         self.__container = tk.Frame(self.__root, bg=self.__colour1)
         self.__container.pack(fill='both', expand=True)
+        self.__model.load_model()
+        self.__calculator.load_scaler()
         self.login_screen()
         self.__root.mainloop()
+
+    # helper methods
 
     def clear_container(self):
         # Destroys every widget currently in self.container
@@ -152,13 +157,31 @@ class Application:
         y = (screen_height - height) // 2
         self.__root.geometry(f'{width}x{height}+{x}+{y}')
 
+    def __calculate_xg(self, simulation):
+        # works out the xG for every allowed body part, using the trained model
+        shooter = simulation.get_st_pos()
+        goalkeeper = simulation.get_gk_pos()
+        distance = self.__calculator.calculate_distance(shooter)
+        angle = self.__calculator.calculate_angle(shooter)
+        gk_distance = self.__calculator.calculate_gk_distance(shooter, goalkeeper)
+        norm_distance, norm_angle, norm_gk = self.__calculator.normalise_features(distance, angle, gk_distance)
 
-    # ---------- screens ----------
+        xg_results = {}
+        for body_part in simulation.get_body_parts():
+            vector = self.__calculator.build_feature_vector(
+                norm_distance, norm_angle, norm_gk,
+                simulation.get_delivery_type(), simulation.get_defender_shape(),
+                simulation.get_event_type(), body_part)
+            xg_results[body_part] = self.__model.predict(vector)
+        return xg_results
+
     def __start_session(self, user):
         # stores the logged in user and makes the simulation manager for them
         # called after a successful login or account creation
         self.__current_user = user
         self.__manager = Manage_Simulation('simulations', self.__db_connection, user)
+
+    # ---------- screens ----------
 
     def logout(self):
         # logs the user out, forgets their simulation manager and returns to the login screen
@@ -823,7 +846,7 @@ class Application:
         # dropdown menus for context input
         tk.Label(input_frame, text='Event type', font=(self.__font, 11, 'bold'), bg=self.__colour1,
                  fg=self.__text, anchor='w').pack(fill='x', padx=20, pady=(10, 2))
-        events = ['Corner', 'Free kick']
+        events = ['Corner', 'Free Kick']
         event_type = self.__dropdown(input_frame, events)
         event_type.pack(fill='x', padx=20, pady=(0, 12))
 
@@ -835,7 +858,7 @@ class Application:
 
         tk.Label(input_frame, text='Delivery type', font=(self.__font, 11, 'bold'), bg=self.__colour1,
                  fg=self.__text, anchor='w').pack(fill='x', padx=20, pady=(0, 2))
-        del_types = ['Inswinging', 'Outswinging', 'Straight', 'Through ball', 'Other/No Technique', 'No delivery']
+        del_types = ['Inswinging', 'Outswinging', 'Straight', 'Through Ball', 'Other/No technique', 'Direct']
         delivery_type = self.__dropdown(input_frame, del_types)
         delivery_type.pack(fill='x', padx=20, pady=(0, 12))
 
@@ -876,6 +899,7 @@ class Application:
             # clears any previous error message, stores simulation and transition to the results screen
             error_label.config(text='')
             self.__simulation = simulation
+            self.__xg_results = self.__calculate_xg(simulation)
             self.results_screen('path')
 
         # Primary action button to validate the setup and calculate xG
@@ -891,6 +915,10 @@ class Application:
         icon_label.bind('<Button-1>', lambda event: self.general_loading_screen('Returning to home screen', self.home_screen))
         icon_label.bind('<Enter>', lambda event: icon_label.configure(self.__border))
         icon_label.bind('<Leave>', lambda event: icon_label.configure(self.__colour1))
+
+        for body_part, xg in self.__xg_results.items():
+            tk.Label(self.__container, text=f'{body_part}: {xg:.3f}', font=(self.__font, 16),
+                     bg=self.__colour1, fg=self.__text).pack(anchor='w', padx=30)
 
 
     def comparison_screen(self):

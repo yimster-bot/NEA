@@ -57,10 +57,15 @@ class Feature_Calculation:
         dx = abs(st_pos.get_real_x()-gk_pos.get_real_x())
         return math.sqrt(dy**2 + dx**2)
 
-
     def normalise(self, value, min_val, max_val):
         # min-max normalisation: the minimum becomes 0 and the maximum becomes 1
         return (value-min_val) / (max_val-min_val)
+
+    def normalise_features(self, distance, angle, gk_distance):
+        # normalises the three continuous features using the min and max values from the training data
+        return (self.normalise(distance, self.__dist_min, self.__dist_max),
+                self.normalise(angle, self.__angle_min, self.__angle_max),
+                self.normalise(gk_distance, self.__gk_min, self.__gk_max))
 
     def one_hot(self, value, options):
         # makes the chosen value 1 and all the other options 0 for building feature vectors
