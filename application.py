@@ -157,7 +157,7 @@ class Application:
         y = (screen_height - height) // 2
         self.__root.geometry(f'{width}x{height}+{x}+{y}')
 
-    def __calculate_xg(self, simulation):
+    def __calculate_xg(self, name, simulation):
         # works out the xG for every allowed body part, using the trained model
         shooter = simulation.get_st_pos()
         goalkeeper = simulation.get_gk_pos()
@@ -173,7 +173,7 @@ class Application:
                 simulation.get_delivery_type(), simulation.get_defender_shape(),
                 simulation.get_event_type(), body_part)
             xg_results[body_part] = self.__model.predict(vector)
-        return {'name': 'Untitled',
+        return {'name': name,
                 'simulation': simulation.to_dict(),
                 'xg_results': xg_results,
                 'shot_details': {'distance': distance, 'angle': angle, 'gk_distance': gk_distance}}
@@ -617,7 +617,7 @@ class Application:
         def open_selected(event=None):
             selected = files.selection()
             if selected:
-                self.general_loading_screen('Loading selected simulation', lambda: self.results_screen(self.__manager.load_simulation(path), path))
+                self.general_loading_screen('Loading selected simulation', lambda: self.results_screen(self.__manager.load_simulation(file_paths[selected[0]]), file_paths[selected[0]]))
 
         files.bind('<Double-1>', open_selected)
         files.bind('<Return>', open_selected)
@@ -778,6 +778,13 @@ class Application:
                                fg=self.__error, wraplength=300, justify='left', anchor='w')
         error_label_pitch.grid(row=1, column=0, sticky='w', pady=(0, 8))
 
+        # text entry for the simulation name
+        name_entry = self.__entry(heading)
+        name_entry.pack(side='left', anchor='w', padx=(8, 10), pady=8)
+        name_entry.insert(0, 'Untitled simulation')
+        # auto-selects text when clicked
+        name_entry.bind('<FocusIn>', lambda event: name_entry.select_range(0, 'end'))
+
         reset_button = self.__button(main_content, 'Reset', reset_pitch)
         reset_button.grid(row=2, column=0, sticky='w', pady=(0, 8))
 
@@ -896,7 +903,8 @@ class Application:
             # clears any previous error message, stores simulation and transition to the results screen
             error_label.config(text='')
             self.__simulation = simulation
-            self.results_screen(self.__calculate_xg(simulation))
+            name = name_entry.get().strip() or 'Untitled'
+            self.results_screen(self.__calculate_xg(simulation, name))
 
         # Primary action button to validate the setup and calculate xG
         calculate_button = self.__button(input_frame, 'Calculate xG', lambda: attempt_calculate())
@@ -955,25 +963,14 @@ class Application:
                       f"Distance to keeper: {details['gk_distance']:.1f} m",
                  font=(self.__font, 14), bg=self.__colour1, fg=self.__text, justify='left').pack(anchor='w')
 
-        # only unsaved results get a save section
+        # only unsaved results get a save button
         if file_path is None:
-            tk.Label(results_frame, text='\nSimulation name', font=(self.__font, 14),
-                     bg=self.__colour1, fg=self.__text).pack(anchor='w')
-            name_entry = self.__entry(results_frame)
-            name_entry.pack(fill='x', pady=(0, 8))
-            save_error = tk.Label(results_frame, text='', font=(self.__font, 11),
-                                  bg=self.__colour1, fg=self.__error)
-
             def save():
-                name = name_entry.get().strip()
-                if not name:
-                    save_error.config(text='Enter a name to save')
-                    return
-                path = self.__manager.save_simulation(results_data, name)
-                self.results_screen(results_data, path)    # reopens as a saved simulation
+                path = self.__manager.save_simulation(results_data, results_data['name'])
+                self.results_screen(results_data, path)  # reopens as a saved simulation
 
-            self.__button(results_frame, 'Save simulation', save).pack(fill='x')
-            save_error.pack(anchor='w')
+            self.__button(results_frame, 'Save simulation', save).pack(fill='x', pady=(16, 0))
+
 
     def comparison_screen(self):
         self.clear_container()
