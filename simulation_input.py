@@ -67,11 +67,8 @@ class Simulation_Input:
         if self.__is_direct and self.__delivery_type != 'Direct':
             return 'Shooter is on the deliverer, so choose Direct as the delivery type'
         # direct shots from corners aren't supported, as they are too rare in the training data
-        if self.__event_type == 'Corner' and self.__st_pos is not None and self.__deliverer_pos is not None:
-            gap_x = self.__st_pos.get_real_x() - self.__deliverer_pos.get_real_x()
-            gap_y = self.__st_pos.get_real_y() - self.__deliverer_pos.get_real_y()
-            if gap_x ** 2 + gap_y ** 2 <= 1:
-                return 'Direct shots from corners are not supported, choose a different shooter'
+        if self.__event_type == 'Corner' and (self.__delivery_type == 'Direct' or self.get_st_pos() == self.get_deliverer_pos()):
+            return 'Direct shots from corners are not supported, choose a different delivery type and/or a different shooter'
 
         for player in [self.__st_pos, self.__deliverer_pos, self.__gk_pos] + self.__attacker_pos:
             if not player.within_bounds(pitch_length, pitch_width):

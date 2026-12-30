@@ -908,13 +908,35 @@ class Application:
 
 
     def results_screen(self, path):
+        # Sets frame for screen and clears all widgets from the screen
         self.clear_container()
-        icon_label = tk.Label(self.__container, text='⌂', font=(self.__font, 18), bg=self.__colour1,
-                              fg=self.__colour2, width=2)
-        icon_label.pack(side='left', anchor='nw', padx=(8, 10), pady=8)
-        icon_label.bind('<Button-1>', lambda event: self.general_loading_screen('Returning to home screen', self.home_screen))
-        icon_label.bind('<Enter>', lambda event: icon_label.configure(self.__border))
-        icon_label.bind('<Leave>', lambda event: icon_label.configure(self.__colour1))
+
+        # create heading container
+        heading = tk.Frame(self.__container, bg=self.__colour1)
+        heading.pack(fill='x', padx=15)
+
+        # making labels for the heading for navigation and help
+        icon_label = tk.Label(heading, text='⌂', font=(self.__font, 20), bg=self.__colour1,
+                              fg=self.__colour2, width=2, cursor=self.__hand)
+        icon_label.pack(side='left', anchor='nw', padx=(8, 10), pady=5)
+        icon_label.bind('<Button-1>',
+                        lambda event: self.general_loading_screen('Returning to home screen', self.home_screen))
+        icon_label.bind('<Enter>', lambda event: icon_label.configure(bg=self.__border))
+        icon_label.bind('<Leave>', lambda event: icon_label.configure(bg=self.__colour1))
+        title_label = tk.Label(heading, text='Untitled', font=(self.__font, 20), bg=self.__colour1,
+                              fg=self.__colour2, width=2, cursor=self.__hand)
+        title_label.pack(side='left', anchor='nw', padx=(8, 10), pady=5)
+
+        main_content = tk.Frame(self.__container, bg=self.__colour1)
+        main_content.pack(fill='x', padx=15)
+        main_content.columnconfigure((0, 1), weight=1)
+
+        canvas = self.__pitch.create_canvas(main_content)
+        canvas.grid(row=0, column=0, sticky='nw', pady=5)
+        self.__pitch.draw_pitch()
+
+
+
 
         for body_part, xg in self.__xg_results.items():
             tk.Label(self.__container, text=f'{body_part}: {xg:.3f}', font=(self.__font, 16),

@@ -5,7 +5,8 @@ class Results_Display:
         self.__canvas = canvas
 
     def find_best(self):
-        pass
+        best = max(self.__xg_results, key=self.__xg_results.get)
+        return best, self.__xg_results[best]
 
     def display_results(self):
         pass
