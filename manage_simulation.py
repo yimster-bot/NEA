@@ -51,6 +51,17 @@ class Manage_Simulation:
             'WHERE UserID = ? ORDER BY ' + self.__SORT_ORDERS[sort_mode],
             (self.__current_user.get_userID(),)).fetchall()
 
+    def rename_simulation(self, file_path, new_name):
+        # changes the name in both the database and the JSON file, so they always match
+        self.__db_connection.execute(
+            'UPDATE Previous_Simulations SET Simulation_Name = ? WHERE File_Path = ? AND UserID = ?',
+            (new_name, file_path, self.__current_user.get_userID()))
+        self.__db_connection.commit()
+        results_data = self.load_simulation(file_path)
+        results_data['name'] = new_name
+        with open(file_path, 'w') as file:
+            json.dump(results_data, file, indent=4)
+
     def delete_simulation(self, SimulationID):
         pass
 

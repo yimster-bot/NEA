@@ -157,7 +157,7 @@ class Application:
         y = (screen_height - height) // 2
         self.__root.geometry(f'{width}x{height}+{x}+{y}')
 
-    def __calculate_xg(self, name, simulation):
+    def __calculate_xg(self, simulation, name):
         # works out the xG for every allowed body part, using the trained model
         shooter = simulation.get_st_pos()
         goalkeeper = simulation.get_gk_pos()
@@ -903,7 +903,7 @@ class Application:
             # clears any previous error message, stores simulation and transition to the results screen
             error_label.config(text='')
             self.__simulation = simulation
-            name = name_entry.get().strip() or 'Untitled'
+            name = name_entry.get().strip() or 'Untitled simulation'
             self.results_screen(self.__calculate_xg(simulation, name))
 
         # Primary action button to validate the setup and calculate xG
@@ -927,6 +927,11 @@ class Application:
                         lambda event: self.general_loading_screen('Returning to home screen', self.home_screen))
         icon_label.bind('<Enter>', lambda event: icon_label.configure(bg=self.__border))
         icon_label.bind('<Leave>', lambda event: icon_label.configure(bg=self.__colour1))
+
+        title_entry = self.__entry(heading)
+        title_entry.insert(0, results_data['name'])
+        title_entry.pack(side='left', anchor='w', padx=(8, 10), pady=8)
+        title_entry.bind('<FocusIn>', lambda event: title_entry.select_range(0, 'end'))
 
         main_content = tk.Frame(self.__container, bg=self.__colour1)
         main_content.pack(fill='x', padx=15)
@@ -963,13 +968,22 @@ class Application:
                       f"Distance to keeper: {details['gk_distance']:.1f} m",
                  font=(self.__font, 14), bg=self.__colour1, fg=self.__text, justify='left').pack(anchor='w')
 
-        # only unsaved results get a save button
-        if file_path is None:
-            def save():
-                path = self.__manager.save_simulation(results_data, results_data['name'])
-                self.results_screen(results_data, path)  # reopens as a saved simulation
+        # one save button: saves a new simulation, or saves the new name of an existing one
+        saved_label = tk.Label(results_frame, text='', font=(self.__font, 11),
+                               bg=self.__colour1, fg=self.__colour2)
 
-            self.__button(results_frame, 'Save simulation', save).pack(fill='x', pady=(16, 0))
+        def save():
+            name = title_entry.get().strip() or 'Untitled simulation'
+            if file_path is None:
+                path = self.__manager.save_simulation(results_data, name)
+                self.results_screen(results_data, path)  # reopens as a saved simulation
+            else:
+                self.__manager.rename_simulation(file_path, name)
+                results_data['name'] = name
+                saved_label.config(text='Saved ✓')
+
+        self.__button(results_frame, 'Save simulation', save).pack(fill='x', pady=(16, 0))
+        saved_label.pack(anchor='w')
 
 
     def comparison_screen(self):
