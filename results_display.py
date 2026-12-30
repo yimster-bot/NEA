@@ -13,7 +13,7 @@ class Results_Display:
         best = max(xg_results, key=xg_results.get)
         return best, xg_results[best]
 
-    def draw_player(self):
+    def draw_players(self):
         # redraws every player where the coach placed them, then the defenders in the chosen shape
         for key in ['shooter', 'deliverer', 'goalkeeper']:
             player = self.__simulation[key]
@@ -25,7 +25,7 @@ class Results_Display:
         Defender_Render(self.__pitch, self.__simulation['defender_shape']).render(attacker_positions)
 
 
-    def draw_shot_path(self, deliverer_pos, st_pos):
+    def draw_shot_path(self):
         # dashed line for the delivery (deliverer to shooter), solid arrow for the shot (shooter to goal centre)
         shooter = self.__simulation['shooter']
         deliverer = self.__simulation['deliverer']

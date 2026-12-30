@@ -47,7 +47,6 @@ class Application:
         self.__manager = None # ManageSimulation
         self.__display = None # ResultsDisplay, built per results screen
         self.__db_connection = None
-        self.__xg_results = None
 
         # main colours and design of the application
         self.__colour1 = '#F9F9F9'
@@ -174,7 +173,7 @@ class Application:
                 simulation.get_delivery_type(), simulation.get_defender_shape(),
                 simulation.get_event_type(), body_part)
             xg_results[body_part] = self.__model.predict(vector)
-        return {'name': name,
+        return {'name': 'Untitled',
                 'simulation': simulation.to_dict(),
                 'xg_results': xg_results,
                 'shot_details': {'distance': distance, 'angle': angle, 'gk_distance': gk_distance}}
@@ -531,7 +530,7 @@ class Application:
                 # binds every part of the box so clicking anywhere opens that simulation
                 for part in (sim_box, name_label, info_label):
                     part.bind('<Button-1>', lambda event, path=file_path: self.general_loading_screen
-                    ('Loading selected simulation', lambda: self.results_screen(path)))
+                    ('Loading selected simulation', lambda: self.results_screen(self.__manager.load_simulation(path), path)))
                     part.bind('<Enter>', lambda event, box=sim_box: box.configure(highlightbackground=self.__colour2))
                     part.bind('<Leave>', lambda event, box=sim_box: box.configure(highlightbackground=self.__border))
 
@@ -618,7 +617,7 @@ class Application:
         def open_selected(event=None):
             selected = files.selection()
             if selected:
-                self.general_loading_screen('Loading selected simulation', lambda: self.results_screen(file_paths[selected[0]]))
+                self.general_loading_screen('Loading selected simulation', lambda: self.results_screen(self.__manager.load_simulation(path), path))
 
         files.bind('<Double-1>', open_selected)
         files.bind('<Return>', open_selected)
@@ -641,12 +640,6 @@ class Application:
         icon_label.bind('<Enter>', lambda event: icon_label.configure(bg=self.__border))
         icon_label.bind('<Leave>', lambda event: icon_label.configure(bg=self.__colour1))
 
-        # text entry for the simulation name
-        name_entry = self.__entry(heading)
-        name_entry.pack(side='left', anchor='w', padx=(8,10), pady=8)
-        name_entry.insert(0, 'Untitled simulation')
-        # auto-selects text when clicked
-        name_entry.bind('<FocusIn>', lambda event: name_entry.select_range(0, 'end'))
         help_label = self.__help_button(heading, 'To place players, choose a player type, then click '
                                                  'where you want them on the pitch. To remove a player, click them again.')
         help_label.pack(side='right', anchor='e', padx=(8, 10), pady=8)
@@ -903,7 +896,7 @@ class Application:
             # clears any previous error message, stores simulation and transition to the results screen
             error_label.config(text='')
             self.__simulation = simulation
-            self.results_screen(self.__manager.load_simulation(path), path)
+            self.results_screen(self.__calculate_xg(simulation))
 
         # Primary action button to validate the setup and calculate xG
         calculate_button = self.__button(input_frame, 'Calculate xG', lambda: attempt_calculate())
@@ -926,9 +919,6 @@ class Application:
                         lambda event: self.general_loading_screen('Returning to home screen', self.home_screen))
         icon_label.bind('<Enter>', lambda event: icon_label.configure(bg=self.__border))
         icon_label.bind('<Leave>', lambda event: icon_label.configure(bg=self.__colour1))
-        name_entry = self.__entry(heading)
-        name_entry.pack(side='left', anchor='w', padx=(8, 10), pady=8)
-        name_entry.insert(0, results_data['name'])
 
         main_content = tk.Frame(self.__container, bg=self.__colour1)
         main_content.pack(fill='x', padx=15)
@@ -984,14 +974,6 @@ class Application:
 
             self.__button(results_frame, 'Save simulation', save).pack(fill='x')
             save_error.pack(anchor='w')
-
-
-
-
-        for body_part, xg in self.__xg_results.items():
-            tk.Label(self.__container, text=f'{body_part}: {xg:.3f}', font=(self.__font, 16),
-                     bg=self.__colour1, fg=self.__text).pack(anchor='w', padx=30)
-
 
     def comparison_screen(self):
         self.clear_container()
