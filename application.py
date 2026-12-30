@@ -11,6 +11,7 @@ from xg_model import xG_Model
 from feature_calculation import Feature_Calculation
 from manage_simulation import Manage_Simulation
 from db_setup import get_connection
+from results_display import Results_Display
 
 #Input validation for the login screen and create account screen are defined outside the class because it can be recycled for both pages
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$")
@@ -173,7 +174,10 @@ class Application:
                 simulation.get_delivery_type(), simulation.get_defender_shape(),
                 simulation.get_event_type(), body_part)
             xg_results[body_part] = self.__model.predict(vector)
-        return xg_results
+        return {'name': name,
+                'simulation': simulation.to_dict(),
+                'xg_results': xg_results,
+                'shot_details': {'distance': distance, 'angle': angle, 'gk_distance': gk_distance}}
 
     def __start_session(self, user):
         # stores the logged in user and makes the simulation manager for them
@@ -899,15 +903,14 @@ class Application:
             # clears any previous error message, stores simulation and transition to the results screen
             error_label.config(text='')
             self.__simulation = simulation
-            self.__xg_results = self.__calculate_xg(simulation)
-            self.results_screen('path')
+            self.results_screen(self.__manager.load_simulation(path), path)
 
         # Primary action button to validate the setup and calculate xG
         calculate_button = self.__button(input_frame, 'Calculate xG', lambda: attempt_calculate())
         calculate_button.pack(fill='x', pady=(0, 14))
 
 
-    def results_screen(self, path):
+    def results_screen(self, results_data, file_path=None):
         # Sets frame for screen and clears all widgets from the screen
         self.clear_container()
 
@@ -923,9 +926,9 @@ class Application:
                         lambda event: self.general_loading_screen('Returning to home screen', self.home_screen))
         icon_label.bind('<Enter>', lambda event: icon_label.configure(bg=self.__border))
         icon_label.bind('<Leave>', lambda event: icon_label.configure(bg=self.__colour1))
-        title_label = tk.Label(heading, text='Untitled', font=(self.__font, 20), bg=self.__colour1,
-                              fg=self.__colour2, width=2, cursor=self.__hand)
-        title_label.pack(side='left', anchor='nw', padx=(8, 10), pady=5)
+        name_entry = self.__entry(heading)
+        name_entry.pack(side='left', anchor='w', padx=(8, 10), pady=8)
+        name_entry.insert(0, results_data['name'])
 
         main_content = tk.Frame(self.__container, bg=self.__colour1)
         main_content.pack(fill='x', padx=15)
@@ -934,6 +937,53 @@ class Application:
         canvas = self.__pitch.create_canvas(main_content)
         canvas.grid(row=0, column=0, sticky='nw', pady=5)
         self.__pitch.draw_pitch()
+
+        display = Results_Display(results_data, self.__pitch, canvas)
+        display.draw_shot_path()     # drawn first so the players sit on top of the lines
+        display.draw_players()
+        best_part, best_xg = display.find_best()
+
+        results_frame = tk.Frame(main_content, bg=self.__colour1)
+        results_frame.grid(row=0, column=1, sticky='nw', padx=20, pady=5)
+
+        # xG for each body part, with the best one highlighted
+        tk.Label(results_frame, text='xG by body part', font=(self.__font, 20, 'bold'),
+                 bg=self.__colour1, fg=self.__colour2).pack(anchor='w', pady=(0, 8))
+        for body_part, xg in results_data['xg_results'].items():
+            is_best = body_part == best_part
+            tk.Label(results_frame, text=f'{body_part}: {xg:.3f}' + ('  ★ best' if is_best else ''),
+                     font=(self.__font, 16, 'bold' if is_best else 'normal'),
+                     bg=self.__colour1, fg=self.__colour2 if is_best else self.__text).pack(anchor='w')
+
+        # shot details
+        details = results_data['shot_details']
+        sim = results_data['simulation']
+        tk.Label(results_frame,
+                 text=f"\n{sim['event_type']}  ·  {sim['delivery_type']}  ·  {sim['defender_shape']}\n"
+                      f"Distance to goal: {details['distance']:.1f} m\n"
+                      f"Shooting angle: {details['angle']:.1f}°\n"
+                      f"Distance to keeper: {details['gk_distance']:.1f} m",
+                 font=(self.__font, 14), bg=self.__colour1, fg=self.__text, justify='left').pack(anchor='w')
+
+        # only unsaved results get a save section
+        if file_path is None:
+            tk.Label(results_frame, text='\nSimulation name', font=(self.__font, 14),
+                     bg=self.__colour1, fg=self.__text).pack(anchor='w')
+            name_entry = self.__entry(results_frame)
+            name_entry.pack(fill='x', pady=(0, 8))
+            save_error = tk.Label(results_frame, text='', font=(self.__font, 11),
+                                  bg=self.__colour1, fg=self.__error)
+
+            def save():
+                name = name_entry.get().strip()
+                if not name:
+                    save_error.config(text='Enter a name to save')
+                    return
+                path = self.__manager.save_simulation(results_data, name)
+                self.results_screen(results_data, path)    # reopens as a saved simulation
+
+            self.__button(results_frame, 'Save simulation', save).pack(fill='x')
+            save_error.pack(anchor='w')
 
 
 

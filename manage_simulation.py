@@ -1,3 +1,7 @@
+import json
+import os
+from datetime import date, datetime
+
 class Manage_Simulation:
     # the ORDER BY for each sort mode; SQL can't take ORDER BY as a ? parameter,
     # so only these fixed strings can ever be put into the query
@@ -12,11 +16,30 @@ class Manage_Simulation:
         self.__db_connection = db_connection
         self.__current_user = current_user
 
-    def save_simulation(self, simulation, xg_results, shot_details, name):
-        pass
+    def save_simulation(self, results_data, name):
+        # writes the results to a JSON file and records it in the database, returns the file path
+        os.makedirs(self.__save_directory, exist_ok=True)
+        user_id = self.__current_user.get_userID()
+        # the user ID and time make every file name unique
+        file_name = f'{user_id}_{datetime.now().strftime("%Y%m%d_%H%M%S")}.json'
+        file_path = os.path.join(self.__save_directory, file_name)
+
+        results_data['name'] = name
+        with open(file_path, 'w') as file:
+            json.dump(results_data, file, indent=4)
+
+        best_xg = max(results_data['xg_results'].values())
+        self.__db_connection.execute(
+            'INSERT INTO Previous_Simulations (Date, Best_xG, Simulation_Name, File_Path, UserID) '
+            'VALUES (?, ?, ?, ?, ?)',
+            (date.today().isoformat(), best_xg, name, file_path, user_id))
+        self.__db_connection.commit()
+        return file_path
 
     def load_simulation(self, file_path):
-        pass
+        # reads a saved simulation back into the same dictionary it was saved from
+        with open(file_path) as file:
+            return json.load(file)
 
     def list_simulations(self, sort_mode='date'):
         # returns the current user's simulations as (SimulationID, Simulation_Name, Date, Best_xG, File_Path)
